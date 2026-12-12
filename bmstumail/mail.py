@@ -34,6 +34,15 @@ def ok(result):
     return data
 
 
+def check_imap():
+    """Check TLS and advertised login support before showing a password form."""
+    with imaplib.IMAP4_SSL(
+        HOST, 993, ssl_context=ssl.create_default_context(), timeout=8
+    ) as client:
+        if "AUTH=PLAIN" not in client.capabilities:
+            raise MailError
+
+
 class Inbox:
     def __init__(self):
         self.client = None

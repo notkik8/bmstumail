@@ -125,6 +125,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.store = Store(":memory:", base64.urlsafe_b64encode(os.urandom(32)))
         self.addCleanup(self.store.conn.close)
         self.bot = FakeBot()
+        self.check_imap = self.enterContext(patch("bmstumail.service.check_imap"))
         self.s = Service(self.store, self.bot, {7, 8}, ORIGIN)
         self.addAsyncCleanup(self.s.shutdown)
 
@@ -234,3 +235,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await self.s.link(*args), 403)
             probe.assert_called_once()
         self.assertFalse(self.store.users())
+
+    async def test_imap_unavailable_no_ticket(self):
+        self.check_imap.side_effect = TimeoutError
+        with self.assertLogs(level="WARNING"):
+            await self.s.command(command("/connect"))
+        self.assertFalse(self.s.tickets)
+        self.assertIn("Пароль не нужен", self.bot.sent[0][1])

@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from cryptography.exceptions import InvalidTag
 
-from .mail import Inbox, LoginDenied, probe, safe_render
+from .mail import Inbox, LoginDenied, check_imap, probe, safe_render
 from .state import Progress
 from .telegram import TelegramError
 
@@ -171,6 +171,17 @@ class Service:
         linked = uid in self.store.users()
         keyboard = None
         if command == "/connect" and not linked:
+            self.tickets.pop(uid, None)
+            try:
+                await asyncio.wait_for(asyncio.to_thread(check_imap), timeout=10)
+            except Exception as e:
+                logging.warning("Mail server unavailable before login (%s)", type(e).__name__)
+                await self.bot.send(
+                    uid,
+                    "Сейчас нет защищённого соединения с почтой МГТУ. Пароль не нужен. "
+                    "Попробуй /connect позже или сообщи владельцу сервера.",
+                )
+                return
             ticket = secrets.token_urlsafe(24)
             self.tickets[uid] = (ticket, time.monotonic() + 300)
             keyboard = [
