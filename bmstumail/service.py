@@ -12,21 +12,24 @@ from .telegram import TelegramError
 
 
 class Service:
-    def __init__(self, store, bot, allowed, origin):
+    def __init__(self, store, bot, origin):
         self.store = store
         self.bot = bot
-        self.allowed = allowed
         self.origin = origin
         self.jobs = {}
         self.status = {}
         self.tickets = {}
         self.last_attempt = {}
         self.removal = {}
+        self.recent_addresses = {}
+        self.next_cleanup = 0.0
+        self.checked_until = 0.0
+        self.probes = asyncio.Semaphore(4)
         self.delivery = asyncio.Semaphore(1)
 
     def start(self):
         for uid, stopped in self.store.users().items():
-            if uid in self.allowed and not stopped:
+            if not stopped:
                 self.launch(uid)
 
     def launch(self, uid):
@@ -38,25 +41,39 @@ class Service:
             job.cancel()
         await asyncio.gather(*self.jobs.values(), return_exceptions=True)
 
+    def cleanup(self):
+        now = time.monotonic()
+        if now < self.next_cleanup:
+            return
+        self.next_cleanup = now + 60
+        self.tickets = {k: v for k, v in self.tickets.items() if v[1] > now}
+        self.removal = {k: v for k, v in self.removal.items() if v > now}
+        for cache in (self.last_attempt, self.recent_addresses):
+            for k, t in list(cache.items()):
+                if now - t >= 30:
+                    del cache[k]
+
     async def link(self, uid, ticket, address, password):
-        if (
-            not uid
-            or uid not in self.allowed
-            or not ticket
-            or not isinstance(ticket, str)
-            or not ticket.isascii()
-        ):
+        if not uid or not ticket or not isinstance(ticket, str) or not ticket.isascii():
             return 403
         expected, expiry = self.tickets.get(uid, ("", 0))
         if time.monotonic() > expiry or not secrets.compare_digest(ticket, expected):
             return 403
-        if uid in self.store.users():
+        if self.store.has_account(uid):
             return 409
-        if time.monotonic() - self.last_attempt.get(uid, -100) < 30:
+        now = time.monotonic()
+        # Limit attempts by both Telegram account and normalized mailbox.
+        address_key = hash(address)
+        if (
+            now - self.last_attempt.get(uid, -100) < 30
+            or now - self.recent_addresses.get(address_key, -100) < 30
+            or self.probes.locked()
+        ):
             return 429
-        self.last_attempt[uid] = time.monotonic()
+        self.last_attempt[uid] = self.recent_addresses[address_key] = now
         try:
-            validity, first = await asyncio.to_thread(probe, address, password)
+            async with self.probes:
+                validity, first = await asyncio.to_thread(probe, address, password)
         except LoginDenied:
             return 401
         except Exception:
@@ -161,19 +178,15 @@ class Service:
         if chat.get("type") != "private" or uid != chat.get("id") or not uid:
             return
         command = msg.get("text", "").strip().split(" ", 1)[0]
-        if uid not in self.allowed:
-            if command == "/start":
-                await self.bot.send(
-                    uid,
-                    f"Бот работает по приглашению. Твой Telegram ID — {uid}. Передай владельцу только этот номер.",
-                )
-            return
-        linked = uid in self.store.users()
+        self.cleanup()
+        linked = self.store.has_account(uid)
         keyboard = None
         if command == "/connect" and not linked:
             self.tickets.pop(uid, None)
             try:
-                await asyncio.wait_for(asyncio.to_thread(check_imap), timeout=10)
+                if time.monotonic() >= self.checked_until:
+                    await asyncio.wait_for(asyncio.to_thread(check_imap), timeout=10)
+                    self.checked_until = time.monotonic() + 15
             except Exception as e:
                 logging.warning("Mail server unavailable before login (%s)", type(e).__name__)
                 await self.bot.send(
@@ -229,6 +242,7 @@ class Service:
         else:
             text = (
                 "Почта МГТУ · независимый бот\n\nНовые письма и файлы из входящих в этом чате. "
+                "Подключи свой ящик @student.bmstu.ru через /connect. Подтверждение администратора не требуется. "
                 "Письма в ящике остаются непрочитанными.\n\n/connect — подключить почту\n/status — проверить связь\n"
                 "/privacy — как используются данные\n/disconnect — удалить подключение\n\nНе отправляй пароль в чат."
             )

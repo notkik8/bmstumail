@@ -18,6 +18,7 @@ class Bot:
         self.session = session
         self.url = f"https://api.telegram.org/bot{token}/"
         self.last = {}
+        self.next_cleanup = 0.0
 
     async def api(self, method, doc=None, **fields):
         for _ in range(3):
@@ -46,7 +47,11 @@ class Bot:
         raise TelegramError(429)
 
     async def send(self, uid, item, keyboard=None, parent=0):
-        await asyncio.sleep(max(0, self.last.get(uid, 0) + 1.05 - time.monotonic()))
+        now = time.monotonic()
+        if now >= self.next_cleanup:
+            self.last = {k: t for k, t in self.last.items() if now - t < 2}
+            self.next_cleanup = now + 60
+        await asyncio.sleep(max(0, self.last.get(uid, -2) + 1.05 - now))
         self.last[uid] = time.monotonic()
         opts = {"chat_id": uid}
         if parent:

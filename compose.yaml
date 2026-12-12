@@ -10,7 +10,6 @@ services:
     environment:
       BOT_TOKEN: ${BOT_TOKEN:?Set BOT_TOKEN in .env}
       MAIL_KEY: ${MAIL_KEY:?Set MAIL_KEY in .env}
-      ALLOWED_IDS: ${ALLOWED_IDS:?Set ALLOWED_IDS in .env}
       DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
     volumes:
       - maildata:/data

@@ -119,21 +119,17 @@ async def main():
     logging.getLogger("aiohttp.server").disabled = True
     token = os.environ["BOT_TOKEN"]
     domain = os.environ["DOMAIN"].lower()
-    ids = os.environ["ALLOWED_IDS"].strip()
-    allowed = set() if ids == "none" else {int(x) for x in ids.split(",")}
     if not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", domain) or not re.fullmatch(
         r"[0-9]+:[\w-]{20,}", token
     ):
         raise SystemExit("Check DOMAIN and BOT_TOKEN")
-    if allowed and min(allowed) <= 0:
-        raise SystemExit("Configure ALLOWED_IDS with positive Telegram IDs")
     data = Path(os.getenv("DATA_DIR", "data"))
     data.mkdir(parents=True, exist_ok=True)
     store = Store(data / "mail.sqlite3", os.environ["MAIL_KEY"])
     async with aiohttp.ClientSession(
         timeout=aiohttp.ClientTimeout(total=150, sock_connect=15), trust_env=False
     ) as session:
-        svc = Service(store, Bot(session, token), allowed, "https://" + domain)
+        svc = Service(store, Bot(session, token), "https://" + domain)
         runner = web.AppRunner(application(svc, token), access_log=None)
         await runner.setup()
         await web.TCPSite(runner, os.getenv("BIND", "127.0.0.1"), 8080).start()

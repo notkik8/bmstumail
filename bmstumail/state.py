@@ -67,6 +67,11 @@ class Store:
     def users(self):
         return dict(self.conn.execute("SELECT uid,stopped FROM accounts"))
 
+    def has_account(self, uid):
+        return (
+            self.conn.execute("SELECT 1 FROM accounts WHERE uid=?", (uid,)).fetchone() is not None
+        )
+
     def add(self, uid, address, password, validity, first_new):
         nonce = os.urandom(12)
         payload = json.dumps([address, password]).encode()

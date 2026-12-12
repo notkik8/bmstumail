@@ -6,7 +6,7 @@ from rotate_token import replace_token
 
 class RotationTests(unittest.TestCase):
     def test_preserve_config(self):
-        config = "MAIL_KEY=keep\nBOT_TOKEN=55:old\nALLOWED_IDS=17\n"
+        config = "MAIL_KEY=keep\nBOT_TOKEN=55:old\nDOMAIN=test.example.org\n"
         token = "55:" + "X" * 32
         self.assertEqual(
             replace_token(config, token, lambda _: 55), config.replace("55:old", token)

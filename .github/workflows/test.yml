@@ -7,7 +7,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      ALLOWED_IDS: "7"
       BOT_TOKEN: "123456:offline_placeholder_not_a_real_token"
       MAIL_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
       DOMAIN: mailbot.example.org
@@ -33,7 +32,7 @@ jobs:
         run: |
           image=$(docker compose images -q mail | head -1)
           if [ -z "$image" ]; then image="bmstumail-mail"; fi
-          docker run --rm --network none -e ALLOWED_IDS -e BOT_TOKEN -e DOMAIN -e MAIL_KEY -v /data "$image" sh -ec '
+          docker run --rm --network none -e BOT_TOKEN -e DOMAIN -e MAIL_KEY -v /data "$image" sh -ec '
             python -m bmstumail &
             pid=$!
             sleep 3

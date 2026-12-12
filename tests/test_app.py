@@ -126,7 +126,7 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.store.conn.close)
         self.bot = FakeBot()
         self.check_imap = self.enterContext(patch("bmstumail.service.check_imap"))
-        self.s = Service(self.store, self.bot, {7, 8}, ORIGIN)
+        self.s = Service(self.store, self.bot, ORIGIN)
         self.addAsyncCleanup(self.s.shutdown)
 
     async def test_storage(self):
@@ -140,7 +140,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_private_only(self):
         await self.s.command(command("/connect", kind="group"))
-        await self.s.command(command("/connect", uid=10))
+        await self.s.command(command("/connect", kind="supergroup"))
+        forged = command("/connect", uid=10)
+        forged["message"]["chat"]["id"] = 11
+        await self.s.command(forged)
         self.assertFalse(self.s.tickets)
         self.assertFalse(self.bot.sent)
 
@@ -215,12 +218,47 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             bot.url = str(server.make_url("/"))
             self.assertEqual(await bot.mail(7, Document("Лекция 1.pdf", b"PDF"), 11), 12)
 
-    async def test_id_discovery_does_not_grant_access(self):
-        self.s.allowed.clear()
-        await self.s.command(command("/start", uid=1456007))
-        self.assertIn("1456007", self.bot.sent[0][1])
-        await self.s.command(command("/connect", uid=1456007))
-        self.assertFalse(self.s.tickets)
+    async def test_public_signup(self):
+        uid = 1456007
+        await self.s.command(command("/start", uid=uid))
+        self.assertIn("/connect", self.bot.sent[0][1])
+        self.assertNotIn("по приглашению", self.bot.sent[0][1])
+        await self.s.command(command("/connect", uid=uid))
+        ticket = self.s.tickets[uid][0]
+        self.assertIn(ticket, self.bot.sent[-1][2][0][0]["web_app"]["url"])
+        with (
+            patch("bmstumail.service.probe", return_value=(1, 45)),
+            patch.object(self.s, "launch") as launch,
+        ):
+            self.assertEqual(await self.s.link(uid, ticket, "demo@student.bmstu.ru", "test"), 200)
+            launch.assert_called_once_with(uid)
+        self.assertEqual(self.store.users(), {uid: 0})
+
+    async def test_restore_active_accounts(self):
+        self.store.add(22, "demo", "test", 1, 10)
+        self.store.add(23, "another", "test", 1, 43)
+        self.store.stop(23)
+        with patch.object(self.s, "launch") as launch:
+            self.s.start()
+            launch.assert_called_once_with(22)
+
+    async def test_public_links_isolated_and_rate_limited(self):
+        for uid in (30, 31):
+            await self.s.command(command("/connect", uid=uid))
+        ticket1, ticket2 = (self.s.tickets[i][0] for i in (30, 31))
+        with (
+            patch("bmstumail.service.probe", return_value=(1, 10)) as probe,
+            patch.object(self.s, "launch"),
+        ):
+            self.assertEqual(await self.s.link(31, ticket1, "one@student.bmstu.ru", "test"), 403)
+            probe.assert_not_called()
+            self.assertEqual(await self.s.link(30, ticket1, "one@student.bmstu.ru", "test"), 200)
+            self.assertEqual(await self.s.link(31, ticket2, "one@student.bmstu.ru", "test"), 429)
+            self.assertEqual(await self.s.link(31, ticket2, "two@student.bmstu.ru", "test"), 200)
+            self.assertEqual(probe.call_count, 2)
+        await self.s.command(command("/disconnect", uid=30))
+        await self.s.command(command("/confirm_delete", uid=30))
+        self.assertEqual(self.store.users(), {31: 0})
 
     async def test_no_account_on_failed_or_expired_attempt(self):
         await self.s.command(command("/connect"))
