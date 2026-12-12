@@ -1,0 +1,12 @@
+# Optional transport. Mail still verifies the university's certificate itself.
+services:
+  mail:
+    environment:
+      IMAP_SOCKET: /run/bmstu-transport/imap.sock
+    volumes:
+      - type: bind
+        source: /var/lib/bmstu-transport/run
+        target: /run/bmstu-transport
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,7 +1,9 @@
 """Read-only IMAP and MIME handling. No remote content is downloaded."""
 
 import imaplib
+import os
 import re
+import socket
 import ssl
 from contextlib import suppress
 from dataclasses import dataclass
@@ -34,11 +36,28 @@ def ok(result):
     return data
 
 
+class SocketIMAP(imaplib.IMAP4_SSL):
+    """Use a locally mounted stream, keeping TLS verification in this process."""
+
+    def _create_socket(self, timeout):
+        stream = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            stream.settimeout(timeout)
+            stream.connect(os.environ["IMAP_SOCKET"])
+            return self.ssl_context.wrap_socket(stream, server_hostname=HOST)
+        except BaseException:
+            stream.close()
+            raise
+
+
+def imap_client(timeout):
+    cls = SocketIMAP if os.getenv("IMAP_SOCKET") else imaplib.IMAP4_SSL
+    return cls(HOST, 993, ssl_context=ssl.create_default_context(), timeout=timeout)
+
+
 def check_imap():
     """Check TLS and advertised login support before showing a password form."""
-    with imaplib.IMAP4_SSL(
-        HOST, 993, ssl_context=ssl.create_default_context(), timeout=8
-    ) as client:
+    with imap_client(8) as client:
         if "AUTH=PLAIN" not in client.capabilities:
             raise MailError
 
@@ -48,9 +67,7 @@ class Inbox:
         self.client = None
 
     def open(self, address, password):
-        c = self.client = imaplib.IMAP4_SSL(
-            HOST, 993, ssl_context=ssl.create_default_context(), timeout=25
-        )
+        c = self.client = imap_client(25)
         try:
             c.authenticate("PLAIN", lambda _: f"\0{address}\0{password}".encode())
         except imaplib.IMAP4.abort:
