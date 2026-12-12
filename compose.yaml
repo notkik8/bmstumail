@@ -1,0 +1,39 @@
+services:
+  mail:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    stop_grace_period: 65s
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN:?Set BOT_TOKEN in .env}
+      MAIL_KEY: ${MAIL_KEY:?Set MAIL_KEY in .env}
+      ALLOWED_IDS: ${ALLOWED_IDS:?Set ALLOWED_IDS in .env}
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - maildata:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    depends_on:
+      - mail
+volumes:
+  maildata:
+  certificates:
+  caddy_config:

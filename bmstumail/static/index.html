@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMSTU Mail · Подключение</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<main>
+<div class="mark"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></svg></div>
+<p class="brand">BMSTU MAIL · НЕЗАВИСИМЫЙ БОТ</p>
+<h1>Почта в Telegram</h1>
+<p id="lead">Новые письма и вложения придут в личный чат. Старые письма и статус прочтения сохранятся в ящике.</p>
+<form id="form" hidden method="post">
+<label for="address">Логин или почта МГТУ</label>
+<input id="address" autocapitalize="off" autocomplete="username" placeholder="login@student.bmstu.ru" required maxlength="81" spellcheck="false">
+<label for="password">Пароль для IMAP</label>
+<input id="password" type="password" autocomplete="current-password" placeholder="Пароль" required maxlength="512">
+<section><strong>Кому доступна почта</strong>
+<p>Это сторонний сервис. Сервер хранит пароль в зашифрованном виде и расшифровывает его для входа. Администратор может прочитать пароль и почту. Копии писем попадут в облако Telegram.</p>
+<p>Если доступен пароль приложения, используй его. Команда /disconnect удалит подключение.</p></section>
+<label class="agree"><input type="checkbox" required> <span>Это мой ящик. Я доверяю серверу <b id="host"></b> и разрешаю доставку в Telegram.</span></label>
+<button id="submit" type="submit">Подключить почту</button>
+</form>
+<p role="status" id="notice" aria-live="polite"></p>
+<noscript>Для подключения открой форму в Telegram с включённым JavaScript.</noscript>
+</main>
+</body></html>

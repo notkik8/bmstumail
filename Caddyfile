@@ -1,0 +1,10 @@
+{$DOMAIN} {
+    request_body {
+        max_size 16KB
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    reverse_proxy mail:8080
+}

@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!bmstumail/
+!bmstumail/**
+**/__pycache__/
+**/*.pyc

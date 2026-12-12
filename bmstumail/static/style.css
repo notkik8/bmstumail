@@ -1,0 +1,18 @@
+:root{color-scheme:light dark;--bg:#f5f7fb;--ink:#172237;--muted:#526279;--card:white;--accent:#235ee0;--line:#d6deeb}
+@media(prefers-color-scheme:dark){:root{--bg:#121925;--ink:#f6f9ff;--muted:#b8c7de;--card:#1c283b;--accent:#78adff;--line:#364760}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);margin:0;font:16px/1.45 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:24px 20px 36px}
+.mark{background:#215ada;color:white;border-radius:14px;width:50px;height:50px;display:grid;place-items:center}
+.brand{font-size:11px;font-weight:750;letter-spacing:.105em;color:var(--accent);margin:18px 0 5px}
+h1{font-size:31px;letter-spacing:-.035em;margin:0;line-height:1.14}
+p{color:var(--muted);margin:8px 0 0}
+label{display:block;margin:18px 0 6px;font-size:14px;font-weight:600}
+input,button{width:100%;padding:13px;font:inherit;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section{background:var(--card);padding:15px;margin-top:18px;font-size:14px;border-radius:12px}
+.agree{display:flex;align-items:start;gap:11px;font-weight:400;overflow-wrap:anywhere}
+input[type=checkbox]{width:21px;height:21px;flex:none;margin:1px 0;accent-color:#215ada}
+button{background:#215ada;color:white;border:none;font-weight:650;cursor:pointer;margin:12px 0 4px}
+button:disabled{opacity:.65;cursor:wait}
+#notice{color:var(--accent);font-weight:550}
