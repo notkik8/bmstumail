@@ -1,0 +1,34 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ALLOWED_IDS: "7"
+      BOT_TOKEN: "123456:offline_placeholder_not_a_real_token"
+      MAIL_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      DOMAIN: mailbot.example.org
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose config --quiet
+      - run: docker compose build mail
+      - name: Unit and local integration tests
+        run: docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" mail python -m unittest -v
+      - name: Check TLS proxy configuration
+        run: docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+      - name: Check startup and database volume without external access
+        run: |
+          image=$(docker compose images -q mail | head -1)
+          if [ -z "$image" ]; then image="bmstumail-mail"; fi
+          docker run --rm --network none -e ALLOWED_IDS -e BOT_TOKEN -e DOMAIN -e MAIL_KEY -v /data "$image" sh -ec '
+            python -m bmstumail &
+            pid=$!
+            sleep 3
+            python -c "import urllib.request; assert urllib.request.urlopen(\"http://127.0.0.1:8080/health\").read() == b\"ok\""
+            kill -TERM $pid
+            wait $pid'
