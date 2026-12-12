@@ -119,12 +119,13 @@ async def main():
     logging.getLogger("aiohttp.server").disabled = True
     token = os.environ["BOT_TOKEN"]
     domain = os.environ["DOMAIN"].lower()
-    allowed = {int(x) for x in os.environ["ALLOWED_IDS"].split(",") if x.strip()}
+    ids = os.environ["ALLOWED_IDS"].strip()
+    allowed = set() if ids == "none" else {int(x) for x in ids.split(",")}
     if not re.fullmatch(r"[a-z0-9.-]+\.[a-z]{2,}", domain) or not re.fullmatch(
         r"[0-9]+:[\w-]{20,}", token
     ):
         raise SystemExit("Check DOMAIN and BOT_TOKEN")
-    if not allowed or min(allowed) <= 0:
+    if allowed and min(allowed) <= 0:
         raise SystemExit("Configure ALLOWED_IDS with positive Telegram IDs")
     data = Path(os.getenv("DATA_DIR", "data"))
     data.mkdir(parents=True, exist_ok=True)

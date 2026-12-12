@@ -213,3 +213,24 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
             bot = Bot(session, TOKEN)
             bot.url = str(server.make_url("/"))
             self.assertEqual(await bot.mail(7, Document("Лекция 1.pdf", b"PDF"), 11), 12)
+
+    async def test_id_discovery_does_not_grant_access(self):
+        self.s.allowed.clear()
+        await self.s.command(command("/start", uid=1456007))
+        self.assertIn("1456007", self.bot.sent[0][1])
+        await self.s.command(command("/connect", uid=1456007))
+        self.assertFalse(self.s.tickets)
+
+    async def test_no_account_on_failed_or_expired_attempt(self):
+        await self.s.command(command("/connect"))
+        ticket = self.s.tickets[7][0]
+        from bmstumail.mail import LoginDenied
+
+        with patch("bmstumail.service.probe", side_effect=LoginDenied) as probe:
+            args = (7, ticket, "test@student.bmstu.ru", "test")
+            self.assertEqual(await self.s.link(*args), 401)
+            self.assertEqual(await self.s.link(*args), 429)
+            self.s.tickets[7] = (ticket, 0)
+            self.assertEqual(await self.s.link(*args), 403)
+            probe.assert_called_once()
+        self.assertFalse(self.store.users())

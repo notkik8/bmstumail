@@ -26,9 +26,7 @@ class Service:
 
     def start(self):
         for uid, stopped in self.store.users().items():
-            if uid not in self.allowed:
-                continue
-            if not stopped:
+            if uid in self.allowed and not stopped:
                 self.launch(uid)
 
     def launch(self, uid):
@@ -133,7 +131,8 @@ class Service:
                     delay = 5
                     await run(box.wait)
             except (LoginDenied, InvalidTag) as e:
-                self.store.stop(uid)
+                if isinstance(e, LoginDenied):
+                    self.store.stop(uid)
                 self.status[uid] = (
                     "Вход отклонён. Проверь доступ к почте и переподключись через /disconnect и /connect."
                     if isinstance(e, LoginDenied)
