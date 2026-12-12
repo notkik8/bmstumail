@@ -1,0 +1,7 @@
+# Override for a host already serving HTTPS with Nginx.
+services:
+  mail:
+    ports:
+      - "127.0.0.1:18746:8080"
+  caddy:
+    profiles: ["standalone-caddy"]
